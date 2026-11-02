@@ -42,8 +42,7 @@ COPY vendor/ ./vendor/
 # 本地构建：PyPI 官方源国内不稳定，切清华 TUNA 镜像
 RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple \
     && sed 's/^-e //' requirements-runtime.txt > /tmp/requirements-runtime.txt \
-    && pip install --no-cache-dir --no-compile --prefix=/install -r /tmp/requirements-runtime.txt \
-    && pip install --no-cache-dir --no-compile --prefix=/install ./vendor/TradingAgents
+    && pip install --no-cache-dir --no-compile --prefix=/install -r /tmp/requirements-runtime.txt ./vendor/TradingAgents
 
 
 # ===== Stage 3: Python 运行环境 =====
