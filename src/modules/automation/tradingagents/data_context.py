@@ -291,7 +291,7 @@ def _finite_number(value: Any) -> float | None:
 
 
 def to_tradingagents_portfolio(portfolio: Any):
-    """把 ``PortfolioInfo`` 转为 TradingAgents 0.5.0 的 ``PortfolioContext``。
+    """把 ``PortfolioInfo`` 转为 TradingAgents 0.7.0 的 ``PortfolioContext``。
 
     多账户中同一 ticker 的仓位按数量加权平均成本价聚合。没有账户快照时返回
     ``None``，让上游明确区分“用户未提供组合”与“组合现金/仓位均为零”。
@@ -313,7 +313,7 @@ def to_tradingagents_portfolio(portfolio: Any):
         for position in getattr(account, "positions", ()) or ():
             ticker = str(getattr(position, "symbol", "") or "").strip().upper()
             quantity = _finite_number(getattr(position, "quantity", None))
-            # TradingAgents 0.5.0 用正数表示多头、负数表示空头；这里只过滤
+            # TradingAgents 0.7.0 用正数表示多头、负数表示空头；这里只过滤
             # 零数量和脏数据，不能把空头当成“无持仓”丢掉。
             if not ticker or quantity is None or quantity == 0:
                 continue
@@ -345,10 +345,10 @@ def to_tradingagents_portfolio(portfolio: Any):
 
 
 def patch_instrument_context(graph: Any, metadata_context: str) -> None:
-    """把 PanWatch 标的元数据注入 TradingAgents 0.5.0 的 ``instrument_context``。
+    """把 PanWatch 标的元数据注入 TradingAgents 0.7.0 的 ``instrument_context``。
 
     ``past_context`` 是上游用于历史研究记忆的扩展点，业务标的元数据放进去会
-    混淆提示词语义，也会让后续研究回放把本次股票信息当成历史经验。0.5.0 的
+    混淆提示词语义，也会让后续研究回放把本次股票信息当成历史经验。0.7.0 的
     ``Propagator.create_initial_state`` 已公开 ``instrument_context``，因此只在
     这个入口做一次实例级包装，并完整透传 portfolio/future kwargs。
     """

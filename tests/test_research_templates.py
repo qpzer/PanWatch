@@ -111,6 +111,12 @@ def test_position_base_pct_is_a_validated_local_setting():
             validate_config({'template': 'intraday_fast', 'position_target_pct': value}, 'intraday_monitor')
 
 
+def test_session_deadline_defaults_leave_headroom_for_slow_providers():
+    assert validate_config({}, 'premarket_outlook')[1].deadline_seconds == 480
+    assert validate_config({}, 'daily_report')[1].deadline_seconds == 600
+    assert validate_config({}, 'intraday_monitor')[1].deadline_seconds == 120
+
+
 def test_explicit_review_runs_without_price_trigger_and_baseline_failure_preserves_audit(host, monkeypatch, tmp_path):
     engine, _ = host
     monkeypatch.setenv('DATA_DIR', str(tmp_path))

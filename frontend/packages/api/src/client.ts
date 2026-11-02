@@ -181,26 +181,23 @@ export async function fetchAPI<T>(path: string, options?: ApiRequestOptions): Pr
     headers['Content-Type'] = 'application/json'
   }
 
-  // 外部 signal 与超时共存：任一端触发都会中止请求，避免传入 signal 后超时兜底失效
   const timeoutController = new AbortController()
+  const callerSignal = options?.signal
+  const cancel = () => timeoutController.abort(callerSignal?.reason)
+  if (callerSignal?.aborted) cancel()
+  else callerSignal?.addEventListener('abort', cancel, { once: true })
+  let timedOut = false
   const timeoutMs = typeof options?.timeoutMs === 'number' && options.timeoutMs > 0
     ? options.timeoutMs
     : DEFAULT_TIMEOUT_MS
-  const timeoutId = window.setTimeout(() => timeoutController.abort(), timeoutMs)
-  const externalSignal = options?.signal
-  const relayExternalAbort = () => timeoutController.abort()
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      timeoutController.abort()
-    } else {
-      externalSignal.addEventListener('abort', relayExternalAbort, { once: true })
-    }
-  }
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true
+    timeoutController.abort()
+  }, timeoutMs)
 
-  let res: Response
   try {
     const { timeoutMs: _timeoutMs, ...requestOptions } = options || {}
-    res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetch(`${API_BASE}${path}`, {
       ...requestOptions,
       headers: {
         ...headers,
@@ -208,32 +205,30 @@ export async function fetchAPI<T>(path: string, options?: ApiRequestOptions): Pr
       },
       signal: timeoutController.signal,
     })
+
+    if (res.status === 401 && token) {
+      logout()
+      throw new Error(interfaceText('登录已过期', 'Your session has expired. Sign in again.'))
+    }
+
+    const body: ApiResponse<T> = await res.json().catch((error) => {
+      if (timeoutController.signal.aborted) throw error
+      return { code: res.status, data: null as T, message: `HTTP ${res.status}` }
+    })
+    if (body.code !== 0 || body.success === false) {
+      throw new Error(localizedApiError(body, res.status))
+    }
+    return body.data
   } catch (error: any) {
-    if (error?.name === 'AbortError') {
-      // 外部主动取消（如页面卸载）原样抛出，仅超时中止改写为超时提示
-      if (externalSignal?.aborted) throw error
+    if (timedOut) {
       throw new Error(interfaceText('请求超时，请稍后重试', 'The request timed out. Try again later.'))
     }
+    // Preserve AbortError for callers that intentionally cancel stale requests.
     throw error
   } finally {
     window.clearTimeout(timeoutId)
-    externalSignal?.removeEventListener('abort', relayExternalAbort)
+    callerSignal?.removeEventListener('abort', cancel)
   }
-
-  if (res.status === 401 && token) {
-    logout()
-    throw new Error(interfaceText('登录已过期', 'Your session has expired. Sign in again.'))
-  }
-
-  const body: ApiResponse<T> = await res.json().catch(() => ({
-    code: res.status,
-    data: null as T,
-    message: `HTTP ${res.status}`,
-  }))
-  if (body.code !== 0 || body.success === false) {
-    throw new Error(localizedApiError(body, res.status))
-  }
-  return body.data
 }
 
 export const apiClient = {
