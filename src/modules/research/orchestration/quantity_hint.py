@@ -47,7 +47,7 @@ def build_quantity_hints(suggestions, *, securities, portfolio, target_pct=None,
 
     suggestions: present() 归一化后的 {stock_key: suggestion}
     securities: prepared.securities（Security，含 held_quantity/price/name）
-    portfolio: prepared.portfolio（to_jsonable 后的账户快照）
+    portfolio: to_jsonable 后的完整账户快照
     """
     en = language == "en-US"
 

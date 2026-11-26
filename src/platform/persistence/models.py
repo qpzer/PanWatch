@@ -13,7 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 
 from src.platform.persistence.database import Base
 
@@ -928,6 +928,7 @@ class PriceAlertRule(Base):
     repeat_mode = Column(String, default="repeat")  # once/repeat
     expire_at = Column(DateTime, nullable=True)
     notify_channel_ids = Column(JSON, default=[])
+    mobile_request_id = Column(String, nullable=True, unique=True, index=True)
     last_trigger_at = Column(DateTime, nullable=True)
     last_trigger_price = Column(Float, nullable=True)
     trigger_count_today = Column(Integer, default=0)
@@ -1000,6 +1001,7 @@ class PriceAlertDelivery(Base):
     hit_id = Column(Integer, ForeignKey("price_alert_hits.id", ondelete="CASCADE"), nullable=False)
     channel_key = Column(String, nullable=False)
     channel_id = Column(Integer, nullable=True)  # logical reference; deleted channels remain visible
+    mobile_push_route_id = Column(String, nullable=True, index=True)
     event_id = Column(String, nullable=False, unique=True)
     title = Column(Text, nullable=False)
     content = Column(Text, nullable=False)
@@ -1427,6 +1429,134 @@ class AssistantArtifact(Base):
     content = Column(Text, nullable=False, default="")
     payload = Column(JSON, default={})
     created_at = Column(DateTime, server_default=func.now())
+
+
+class MobileInstallation(Base):
+    __tablename__ = "mobile_installations"
+
+    id = Column(Integer, primary_key=True)
+    instance_id = Column(String, nullable=False)
+
+
+class MobilePairing(Base):
+    __tablename__ = "mobile_pairings"
+
+    id = Column(String, primary_key=True)
+    origin = Column(String, nullable=False)
+    challenge_hash = Column(String, nullable=False)
+    claim_hash = Column(String, nullable=True)
+    verification_code = Column(String, nullable=True)
+    device_name = Column(String, nullable=True)
+    platform = Column(String, nullable=True)
+    status = Column(String, nullable=False)
+    expires_at = Column(Integer, nullable=False, index=True)
+    renewable = Column(Boolean, nullable=False, default=False, server_default="0")
+    manage_alerts = Column(Boolean, nullable=False, default=False, server_default="0")
+    read_diagnostics = Column(Boolean, nullable=False, default=False, server_default="0")
+    manage_watchlist = Column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class MobileDevice(Base):
+    __tablename__ = "mobile_devices"
+
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    platform = Column(String, nullable=False)
+    token_hash = Column(String, nullable=False, unique=True)
+    scope = Column(String, nullable=False)
+    created_at = Column(Integer, nullable=False)
+    expires_at = Column(Integer, nullable=False)
+    revoked_at = Column(Integer, nullable=True)
+    origin = Column(String, nullable=True)
+    access_expires_at = Column(Integer, nullable=True)
+    refresh_token_hash = Column(String, nullable=True, unique=True, index=True)
+    previous_refresh_hash = Column(String, nullable=True, index=True)
+    refresh_request_hash = Column(String, nullable=True)
+    refresh_replay_until = Column(Integer, nullable=True)
+
+
+class MobileFactTask(Base):
+    __tablename__ = "mobile_fact_tasks"
+    __table_args__ = (
+        Index("ix_mobile_fact_tasks_device_date", "device_id", "created_on", "created_at"),
+    )
+
+    id = Column(String, primary_key=True)
+    device_id = Column(String, ForeignKey("mobile_devices.id", ondelete="CASCADE"), nullable=False)
+    phase = Column(String, nullable=False)
+    market = Column(String, nullable=True)
+    symbol = Column(String, nullable=True)
+    state = Column(String, nullable=False)
+    created_at = Column(Integer, nullable=False)
+    created_on = Column(Date, nullable=False)
+    finished_at = Column(Integer, nullable=True)
+    lease_token = Column(String, nullable=True)
+    lease_until = Column(Integer, nullable=True)
+    result = Column(JSON, nullable=True)
+
+
+class MobileAssistantConversation(Base):
+    __tablename__ = "mobile_assistant_conversations"
+    __table_args__ = (Index("ix_mobile_assistant_device_updated", "device_id", "updated_at"),)
+
+    id = Column(String, primary_key=True)
+    device_id = Column(String, ForeignKey("mobile_devices.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String, nullable=False)
+    context = Column(JSON, nullable=True)
+    updated_at = Column(Integer, nullable=False)
+
+
+class MobileAssistantTurn(Base):
+    __tablename__ = "mobile_assistant_turns"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "ordinal"),
+        Index("uq_mobile_assistant_running", "conversation_id", unique=True, sqlite_where=text("state = 'running'")),
+    )
+
+    id = Column(String, primary_key=True)
+    conversation_id = Column(String, ForeignKey("mobile_assistant_conversations.id", ondelete="CASCADE"), nullable=False)
+    ordinal = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+    locale = Column(String, nullable=False)
+    answer = Column(Text, nullable=False, default="")
+    sources = Column(JSON, nullable=False, default=list)
+    state = Column(String, nullable=False)
+    created_at = Column(Integer, nullable=False)
+    attempt = Column(String, nullable=True)
+    deadline = Column(Integer, nullable=True)
+
+
+class MobileAssistantApproval(Base):
+    __tablename__ = "mobile_assistant_approvals"
+
+    id = Column(String, primary_key=True)
+    turn_id = Column(String, ForeignKey("mobile_assistant_turns.id", ondelete="CASCADE"), nullable=False, unique=True)
+    stock_id = Column(Integer, nullable=False)
+    market = Column(String, nullable=False)
+    symbol = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    comparison = Column(String, nullable=False)
+    price = Column(Float, nullable=False)
+    state = Column(String, nullable=False)
+    expires_at = Column(Integer, nullable=False)
+    rule_id = Column(Integer, nullable=True)
+
+
+class MobilePushRoute(Base):
+    __tablename__ = "mobile_push_routes"
+    __table_args__ = (
+        Index("uq_mobile_push_active_device", "device_id", unique=True, sqlite_where=text("retired_at IS NULL")),
+    )
+
+    id = Column(String, primary_key=True)
+    device_id = Column(String, ForeignKey("mobile_devices.id"), nullable=False)
+    instance_id = Column(String, nullable=False)
+    gateway_route_id = Column(String, nullable=True)
+    submit_token = Column(String, nullable=True)
+    retired_at = Column(Integer, nullable=True)
+    withdraw_after = Column(Integer, nullable=True, index=True)
+    withdraw_attempts = Column(Integer, nullable=False, default=0)
+    test_minute = Column(Integer, nullable=True)
 
 
 class PersonalAccessToken(Base):

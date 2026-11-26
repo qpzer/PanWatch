@@ -8,6 +8,8 @@
   管理 A 股、港股和美股持仓，监控行情与提醒，并通过 <a href="https://github.com/TauricResearch/TradingAgents">TradingAgents</a> 进行深度分析。自托管部署，可接入你选择的 OpenAI 兼容服务商或 Ollama 本地模型。
 </p>
 
+> **PanWatch App 测试招募** · [iOS 加入 TestFlight](https://testflight.apple.com/join/9Dn9fx7A) · [Android 封闭测试报名](https://github.com/TNT-Likely/PanWatch/issues/307)
+
 <p align="center">
   <a href="#-功能一览">功能一览</a> · <a href="#核心功能">核心功能</a> · <a href="#快速开始">快速开始</a> · <a href="#详细说明">详细说明</a> · <a href="#支持项目">支持项目</a> · <a href="#贡献">参与贡献</a>
 </p>
@@ -37,9 +39,16 @@
 <details open>
 <summary>❤️ 赞助商</summary>
 
-| Logo | 简介 |
-| --- | --- |
-| <a href="https://88api.ai/sign-up?aff=W38W"><img src="./docs/sponsors/88api-logo.png" alt="88API" width="120"></a> | [**88API Token 聚合平台**](https://88api.ai/sign-up?aff=W38W)<br><br>🧠 聚合 GPT、Claude、Gemini、Grok、DeepSeek、Kimi、GLM 等语言与编程模型；<br>🎨 图片模型：GPT-Image、Gemini、Grok 等；<br>🎬 视频模型：Seedance、Veo、MiniMax H3、Kling、Grok 等；<br>🎙️ 语音能力：Whisper、TTS 等。从文案、出图、改图，到视频生成与配音<br>🎁新用户注册送体验额度，可以检测模型能力。站内有人工客服值守！<br>👉香港正规企业运营 稳定供应 全绿满血 不降智 提供发票<br><br>[**立即注册 →**](https://88api.ai/sign-up?aff=W38W) |
+<a href="https://modelflare.dev/sign-up?utm_source=github&utm_campaign=panwatch"><img src="./docs/sponsors/modelflare_banner_zh.png" alt="Modelflare" width="720"></a>
+
+感谢 **Modelflare** 赞助本项目！满血稳定不掺水，低成本享受全球 SOTA 模型。站点由美国 LLC 主体 Havenbyte LLC 运营，支持 GPT、Claude、Gemini、Grok 等主流模型和常用兼容协议，还支持 40 多种图片和视频模型，支持大陆正规商务合作。指定 OpenAI 分组提供 **65% / 75% / 85% 每日缓存命中率保障**；单笔充值 **US$20 解锁 GPT 0.015x**，**US$50 解锁 Claude 0.03x**。[**专属链接注册**](https://modelflare.dev/sign-up?utm_source=github&utm_campaign=panwatch)
+
+<table>
+  <tr>
+    <td><a href="https://88api.ai/sign-up?aff=W38W"><img src="./docs/sponsors/88api-logo.png" alt="88API" width="120"></a></td>
+    <td><a href="https://88api.ai/sign-up?aff=W38W"><b>88API Token 聚合平台</b></a><br><br>🧠 聚合 GPT、Claude、Gemini、Grok、DeepSeek、Kimi、GLM 等语言与编程模型；<br>🎨 图片模型：GPT-Image、Gemini、Grok 等；<br>🎬 视频模型：Seedance、Veo、MiniMax H3、Kling、Grok 等；<br>🎙️ 语音能力：Whisper、TTS 等。从文案、出图、改图，到视频生成与配音<br>🎁新用户注册送体验额度，可以检测模型能力。站内有人工客服值守！<br>👉香港正规企业运营 稳定供应 全绿满血 不降智 提供发票<br><br><a href="https://88api.ai/sign-up?aff=W38W"><b>立即注册 →</b></a></td>
+  </tr>
+</table>
 
 </details>
 
@@ -147,6 +156,25 @@ docker compose up -d
 不需要截图等浏览器能力时，可设置 `PLAYWRIGHT_SKIP_BROWSER_INSTALL=1` 跳过安装。
 
 </details>
+
+## 为移动版升级 PanWatch
+
+原生 App 通过 HTTPS 连接你的 PanWatch 服务。建议升级到 [PanWatch 0.24.2](https://github.com/TNT-Likely/PanWatch/releases/tag/0.24.2)，以使用移动通知收件箱、分账户持仓明细，以及基于服务端数据的对话。[0.23.0](https://github.com/TNT-Likely/PanWatch/releases/tag/0.23.0) 支持研判、持仓指标、价格盯盘和机会筛选。[0.21.0](https://github.com/TNT-Likely/PanWatch/releases/tag/0.21.0) 起支持基础移动连接。
+
+1. 备份现有数据卷或挂载目录，并继续把它挂载到 `/app/data`。
+2. 使用 Docker Compose 时，将现有服务的镜像改为 `sunxiao0721/panwatch:0.24.2`，再执行 `docker compose pull panwatch` 和 `docker compose up -d panwatch`。使用 `docker run` 时，拉取该镜像，用原有环境变量、端口及数据挂载重建容器。
+3. 登录 Web 核对持仓。在 App 重新检测原有 HTTPS 地址并用原账号登录，或点击 Web 通知铃铛左侧的手机按钮，生成二维码并批准这台手机。重新连接并批准所需权限，即可使用新开放的功能。
+
+移动对话会使用网页助手的模型配置。可在网页版 **设置 → AI** 中选择默认模型。
+
+### 参加移动版测试
+
+- **iOS** · [打开 TestFlight 邀请](https://testflight.apple.com/join/9Dn9fx7A)并安装 PanWatch。
+- **Android** · [在报名 Issue 申请加入](https://github.com/TNT-Likely/PanWatch/issues/307)。Google 账号将在 24 小时内加入名单。用同一账号[加入 Google Play 封闭测试](https://play.google.com/apps/testing/com.tntlikely.panwatch)后安装 PanWatch。
+
+升级服务后，点击 Web 通知铃铛左侧的手机按钮，也可以打开 **设置 → 连接手机**。用 PanWatch 扫描新生成的二维码，在 Web 批准连接，再核对 App 中的持仓。
+
+[反馈移动版测试问题](https://github.com/TNT-Likely/PanWatch/issues/new?template=mobile_beta_feedback.yml)时，请填写平台、App 和服务版本、复现步骤及错误提示。提交前请移除二维码、服务地址、凭据和真实持仓。
 
 ## 详细说明
 

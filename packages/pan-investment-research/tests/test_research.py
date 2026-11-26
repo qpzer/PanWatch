@@ -487,7 +487,8 @@ def test_large_tool_evidence_is_compacted_only_in_model_messages(profile):
         async def complete(self, *, role, messages, **kwargs):
             if role == "events":
                 if self.calls[role]:
-                    self.tool_messages.extend(m for m in messages if m["role"] == "tool")
+                    self.tool_messages.extend(m for m in messages if m["role"] == "tool" or (
+                        m["role"] == "user" and str(m.get("content", "")).startswith("Captured tool result:")))
                 else:
                     self.initial_payloads.append(json.loads(messages[1]["content"]))
             return await super().complete(role=role, messages=messages, **kwargs)
@@ -500,7 +501,7 @@ def test_large_tool_evidence_is_compacted_only_in_model_messages(profile):
     initial = model.initial_payloads[0]["input"]["evidence"]
     assert len(initial) == 8 and all("preview" in e["content"] for e in initial)
     assert len(model.tool_messages) == 1
-    tool_evidence = json.loads(model.tool_messages[0]["content"])
+    tool_evidence = json.loads(model.tool_messages[0]["content"].removeprefix("Captured tool result: "))
     assert {e["id"] for e in tool_evidence} == {e.id for e in data.evidence if e.domain == "events"}
     assert all(len(e["content"]["preview"]) == 600 for e in tool_evidence)
     stored = [e for a in result.artifacts if a.role == "events" for e in a.evidence]

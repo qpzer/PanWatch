@@ -2238,6 +2238,159 @@ def _m139_retire_session_legacy(conn: Connection) -> None:
                      {"id": identity, "config": json.dumps(config, ensure_ascii=False)})
 
 
+def _m140_research_run_leases(conn: Connection) -> None:
+    for name, declaration in (("lease_owner", "VARCHAR"), ("lease_until", "FLOAT")):
+        _add_column_if_missing(conn, "research_runs", name, f"ALTER TABLE research_runs ADD COLUMN {name} {declaration}")
+
+
+def _m141_mobile_device_pairing(conn: Connection) -> None:
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS mobile_installations (
+            id INTEGER NOT NULL PRIMARY KEY,
+            instance_id VARCHAR NOT NULL
+        )
+    """))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS mobile_pairings (
+            id VARCHAR NOT NULL PRIMARY KEY,
+            origin VARCHAR NOT NULL,
+            challenge_hash VARCHAR NOT NULL,
+            claim_hash VARCHAR,
+            verification_code VARCHAR,
+            device_name VARCHAR,
+            platform VARCHAR,
+            status VARCHAR NOT NULL,
+            expires_at INTEGER NOT NULL
+        )
+    """))
+    conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_mobile_pairings_expires_at
+        ON mobile_pairings (expires_at)
+    """))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS mobile_devices (
+            id VARCHAR NOT NULL PRIMARY KEY,
+            name VARCHAR NOT NULL,
+            platform VARCHAR NOT NULL,
+            token_hash VARCHAR NOT NULL UNIQUE,
+            scope VARCHAR NOT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            revoked_at INTEGER
+        )
+    """))
+
+
+def _m142_mobile_device_renewal(conn: Connection) -> None:
+    _add_column_if_missing(
+        conn, "mobile_pairings", "renewable",
+        "ALTER TABLE mobile_pairings ADD COLUMN renewable BOOLEAN NOT NULL DEFAULT 0",
+    )
+    for name, declaration in (
+        ("origin", "VARCHAR"),
+        ("access_expires_at", "INTEGER"),
+        ("refresh_token_hash", "VARCHAR"),
+        ("previous_refresh_hash", "VARCHAR"),
+        ("refresh_request_hash", "VARCHAR"),
+        ("refresh_replay_until", "INTEGER"),
+    ):
+        _add_column_if_missing(conn, "mobile_devices", name, f"ALTER TABLE mobile_devices ADD COLUMN {name} {declaration}")
+    conn.execute(text("""
+        CREATE UNIQUE INDEX IF NOT EXISTS ix_mobile_devices_refresh_token_hash
+        ON mobile_devices (refresh_token_hash)
+    """))
+    conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_mobile_devices_previous_refresh_hash
+        ON mobile_devices (previous_refresh_hash)
+    """))
+
+
+def _m143_mobile_price_alerts(conn: Connection) -> None:
+    _add_column_if_missing(
+        conn, "mobile_pairings", "manage_alerts",
+        "ALTER TABLE mobile_pairings ADD COLUMN manage_alerts BOOLEAN NOT NULL DEFAULT 0",
+    )
+    _add_column_if_missing(
+        conn, "price_alert_rules", "mobile_request_id",
+        "ALTER TABLE price_alert_rules ADD COLUMN mobile_request_id VARCHAR",
+    )
+    conn.execute(text("""
+        CREATE UNIQUE INDEX IF NOT EXISTS ix_price_alert_rules_mobile_request_id
+        ON price_alert_rules (mobile_request_id)
+    """))
+
+
+def _m144_mobile_push_routes(conn: Connection) -> None:
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS mobile_push_routes (
+            id VARCHAR NOT NULL PRIMARY KEY,
+            device_id VARCHAR NOT NULL REFERENCES mobile_devices (id),
+            instance_id VARCHAR NOT NULL,
+            gateway_route_id VARCHAR,
+            submit_token VARCHAR,
+            retired_at INTEGER,
+            withdraw_after INTEGER,
+            withdraw_attempts INTEGER NOT NULL
+        )
+    """))
+    conn.execute(text("""
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_mobile_push_active_device
+        ON mobile_push_routes (device_id) WHERE retired_at IS NULL
+    """))
+    conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_mobile_push_routes_withdraw_after
+        ON mobile_push_routes (withdraw_after)
+    """))
+    _add_column_if_missing(
+        conn, "price_alert_deliveries", "mobile_push_route_id",
+        "ALTER TABLE price_alert_deliveries ADD COLUMN mobile_push_route_id VARCHAR",
+    )
+    conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_price_alert_deliveries_mobile_push_route_id
+        ON price_alert_deliveries (mobile_push_route_id)
+    """))
+
+
+def _m145_mobile_device_diagnostics(conn: Connection) -> None:
+    _add_column_if_missing(
+        conn, "mobile_pairings", "read_diagnostics",
+        "ALTER TABLE mobile_pairings ADD COLUMN read_diagnostics BOOLEAN NOT NULL DEFAULT 0",
+    )
+
+
+def _m146_mobile_watchlist_add(conn: Connection) -> None:
+    _add_column_if_missing(
+        conn, "mobile_pairings", "manage_watchlist",
+        "ALTER TABLE mobile_pairings ADD COLUMN manage_watchlist BOOLEAN NOT NULL DEFAULT 0",
+    )
+
+
+def _m147_mobile_fact_tasks(conn: Connection) -> None:
+    from src.platform.persistence.models import MobileFactTask
+
+    MobileFactTask.__table__.create(conn, checkfirst=True)
+
+
+def _m148_mobile_push_test_minute(conn: Connection) -> None:
+    _add_column_if_missing(
+        conn, "mobile_push_routes", "test_minute",
+        "ALTER TABLE mobile_push_routes ADD COLUMN test_minute INTEGER",
+    )
+
+
+def _m149_mobile_assistant_conversations(conn: Connection) -> None:
+    from src.platform.persistence.models import MobileAssistantConversation, MobileAssistantTurn
+
+    MobileAssistantConversation.__table__.create(conn, checkfirst=True)
+    MobileAssistantTurn.__table__.create(conn, checkfirst=True)
+
+
+def _m150_mobile_assistant_approvals(conn: Connection) -> None:
+    from src.platform.persistence.models import MobileAssistantApproval
+
+    MobileAssistantApproval.__table__.create(conn, checkfirst=True)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(101, "agent_config_kind_and_visibility", _m101_agent_config_kind),
     Migration(102, "backfill_agent_kind_data", _m102_backfill_agent_kind),
@@ -2278,6 +2431,17 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(137, "stock_asset_type", _m137_stock_asset_type),
     Migration(138, "investment_research_delivery", _m138_investment_research),
     Migration(139, "retire_session_legacy", _m139_retire_session_legacy),
+    Migration(140, "research_run_leases", _m140_research_run_leases),
+    Migration(141, "mobile_device_pairing", _m141_mobile_device_pairing),
+    Migration(142, "mobile_device_renewal", _m142_mobile_device_renewal),
+    Migration(143, "mobile_price_alerts", _m143_mobile_price_alerts),
+    Migration(144, "mobile_push_routes", _m144_mobile_push_routes),
+    Migration(145, "mobile_device_diagnostics", _m145_mobile_device_diagnostics),
+    Migration(146, "mobile_watchlist_add", _m146_mobile_watchlist_add),
+    Migration(147, "mobile_fact_tasks", _m147_mobile_fact_tasks),
+    Migration(148, "mobile_push_test_minute", _m148_mobile_push_test_minute),
+    Migration(149, "mobile_assistant_conversations", _m149_mobile_assistant_conversations),
+    Migration(150, "mobile_assistant_reminder_approvals", _m150_mobile_assistant_approvals),
 )
 
 
