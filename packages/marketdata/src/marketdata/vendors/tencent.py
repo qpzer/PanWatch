@@ -128,11 +128,14 @@ def fetch_raw(tencent_symbols: list[str]) -> list[dict]:
     """按原始腾讯符号(sh000001/hkHSI/usDJI…)取行情,不经 Symbol.parse。
 
     供指数等显式符号场景复用(指数代码与个股代码可能撞号,如 000001 既是平安银行又是上证指数)。
-    返回 dict 列表:symbol/name/current_price/change_pct/change_amount/prev_close/volume/turnover。
+    返回 dict 列表:symbol/name/current_price/change_pct/change_amount/prev_close/volume/turnover,
+    以及数据源提供的 quote_date/source_timestamp。
     """
     out: list[dict] = []
     for line in _fetch_lines(tencent_symbols):
-        q = _parse_line(line, "")
+        stripped = line.lstrip()
+        market = "CN" if stripped.startswith(("v_sh", "v_sz")) else "HK" if stripped.startswith("v_hk") else ""
+        q = _parse_line(line, market)
         if q and q.current_price > 0:
             out.append({
                 "symbol": q.symbol,
@@ -143,6 +146,8 @@ def fetch_raw(tencent_symbols: list[str]) -> list[dict]:
                 "prev_close": q.prev_close,
                 "volume": q.volume,
                 "turnover": q.turnover,
+                "quote_date": q.quote_date.isoformat() if q.quote_date else None,
+                "source_timestamp": q.source_timestamp.isoformat() if q.source_timestamp else None,
             })
     return out
 

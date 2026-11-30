@@ -4,6 +4,7 @@ import logging
 import time
 from fastapi import APIRouter
 
+from src.modules.market.turnover import get_a_share_turnover
 from src.platform.marketdata.collectors.kline_collector import get_index_klines
 from src.platform.marketdata.models import MarketCode
 
@@ -132,3 +133,9 @@ async def get_market_indices():
 
     _INDICES_CACHE["indices"] = (now, result)
     return result
+
+
+@router.get("/turnover")
+async def get_market_turnover():
+    """沪深两市成交额、对数预估及相邻交易日累计曲线。"""
+    return await get_a_share_turnover()

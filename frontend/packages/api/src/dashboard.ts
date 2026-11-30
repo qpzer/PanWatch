@@ -37,6 +37,41 @@ export interface DashboardMarketStatus {
   local_time: string
 }
 
+export type DashboardTurnoverStatus =
+  | 'trading'
+  | 'break'
+  | 'pre_market'
+  | 'after_hours'
+  | 'closed'
+  | 'unknown'
+
+export interface DashboardTurnoverCurvePoint {
+  minute: number
+  time: string
+  amount_yuan: number
+}
+
+export interface DashboardTurnoverResponse {
+  available: boolean
+  degraded: boolean
+  stale: boolean
+  status: DashboardTurnoverStatus
+  is_trading: boolean
+  source: string
+  current_date: string
+  previous_date: string | null
+  current_total_yuan: number | null
+  previous_total_yuan: number | null
+  estimated_total_yuan: number | null
+  comparison_change_pct: number | null
+  elapsed_minutes: number
+  data_time: string | null
+  fetched_at: string
+  current_curve: DashboardTurnoverCurvePoint[]
+  previous_curve: DashboardTurnoverCurvePoint[]
+  error: string | null
+}
+
 export interface DashboardPosition {
   id: number
   stock_id: number
@@ -228,6 +263,9 @@ export const dashboardApi = {
   indices: () => fetchAPI<DashboardMarketIndex[]>('/market/indices'),
 
   marketStatus: () => fetchAPI<DashboardMarketStatus[]>('/stocks/markets/status'),
+
+  turnover: (signal?: AbortSignal) =>
+    fetchAPI<DashboardTurnoverResponse>('/market/turnover', { signal }),
 
   portfolioSummary: (params?: { include_quotes?: boolean }) =>
     fetchAPI<DashboardPortfolioSummary>(

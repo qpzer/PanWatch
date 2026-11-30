@@ -41,3 +41,10 @@ def test_tencent_parses_quote(monkeypatch):
 def test_tencent_empty_content_returns_empty(monkeypatch):
     monkeypatch.setattr(tv, "market_get", lambda *a, **k: None)
     assert tv.TencentQuoteVendor().fetch([Symbol.parse("600519")], {}) == []
+
+
+def test_tencent_raw_exposes_source_timestamp(monkeypatch):
+    monkeypatch.setattr(tv, "market_get", lambda *a, **k: _fake_line().encode("gbk"))
+    row = tv.fetch_raw(["sh600519"])[0]
+    assert row["quote_date"] == "2026-09-30"
+    assert row["source_timestamp"] == "2026-09-30T15:00:00+08:00"

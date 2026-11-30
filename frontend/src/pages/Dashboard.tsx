@@ -26,6 +26,7 @@ import {
 import { Button } from '@panwatch/base-ui/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import DiscoveryPanel from '@/components/DiscoveryPanel'
+import MarketTurnover from '@/components/MarketTurnover'
 import Sparkline from '@/components/Sparkline'
 import BenchChart from '@/components/BenchChart'
 import { formatNumber } from '@/i18n/format'
@@ -478,6 +479,8 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      <MarketTurnover />
 
       {/* 主体:要紧事(7) | 体检(5);机会(5) | 简报(7) */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
