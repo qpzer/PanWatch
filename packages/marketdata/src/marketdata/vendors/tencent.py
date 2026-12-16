@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from marketdata.http import market_get
@@ -58,7 +58,12 @@ def _parse_line(line: str, market: str) -> Quote | None:
         quote_date = None
         source_timestamp = None
         # CN/HK source field 30 contains the exchange-local quote date/time.
-        # US vendor timestamps use different conventions; do not guess their timezone.
+        # US field 30 also carries the session date, but no UTC offset.
+        if market == "US":
+            try:
+                quote_date = date.fromisoformat(parts[30].split(" ", 1)[0])
+            except ValueError:
+                pass
         if market in ("CN", "HK"):
             for fmt, length in (("%Y%m%d", 8), ("%Y/%m/%d", 10), ("%Y-%m-%d", 10)):
                 try:
@@ -129,12 +134,12 @@ def fetch_raw(tencent_symbols: list[str]) -> list[dict]:
 
     供指数等显式符号场景复用(指数代码与个股代码可能撞号,如 000001 既是平安银行又是上证指数)。
     返回 dict 列表:symbol/name/current_price/change_pct/change_amount/prev_close/volume/turnover,
-    以及数据源提供的 quote_date/source_timestamp。
+    以及 market 和数据源提供的 quote_date/source_timestamp。
     """
     out: list[dict] = []
     for line in _fetch_lines(tencent_symbols):
-        stripped = line.lstrip()
-        market = "CN" if stripped.startswith(("v_sh", "v_sz")) else "HK" if stripped.startswith("v_hk") else ""
+        prefix = line.strip().split("=", 1)[0].removeprefix("v_")[:2].lower()
+        market = {"sh": "CN", "sz": "CN", "hk": "HK", "us": "US"}.get(prefix, "")
         q = _parse_line(line, market)
         if q and q.current_price > 0:
             out.append({
@@ -146,6 +151,7 @@ def fetch_raw(tencent_symbols: list[str]) -> list[dict]:
                 "prev_close": q.prev_close,
                 "volume": q.volume,
                 "turnover": q.turnover,
+                "market": market,
                 "quote_date": q.quote_date.isoformat() if q.quote_date else None,
                 "source_timestamp": q.source_timestamp.isoformat() if q.source_timestamp else None,
             })

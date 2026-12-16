@@ -31,7 +31,7 @@ WORKDIR /app
 RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' \
         /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
 
-# 本地构建：TradingAgents 官方 v0.7.0 源码已 vendor 到仓内，避免构建期间
+# 本地构建：TradingAgents 官方 v0.7.1 源码已 vendor 到仓内，避免构建期间
 # 访问 GitHub 及同名 PyPI 包差异，因此不需要上游 builder 阶段的 git 安装。
 COPY requirements-runtime.txt ./
 COPY packages/ ./packages/
